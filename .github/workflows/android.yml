@@ -1,0 +1,52 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract ZIP and build APK
+        run: |
+          unzip -q ZYTRON.zip -d extracted
+          WRAPPER=$(find extracted -type f -name gradlew | head -n 1)
+          if [ -z "$WRAPPER" ]; then
+            echo "ZIP ke andar gradlew nahi mila. Shayad yeh Gradle Android project nahi hai."
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$WRAPPER")
+          cd "$PROJECT_DIR"
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Collect APK
+        if: success()
+        run: |
+          mkdir -p apk-out
+          find extracted -type f -path '*/build/outputs/apk/*' -name '*.apk' -exec cp {} apk-out/ \;
+          ls -la apk-out
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: apk-out/*.apk
